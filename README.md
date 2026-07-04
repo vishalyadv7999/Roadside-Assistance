@@ -1,6 +1,6 @@
-# Roadside AAA
+# Roadside Assistance
 
-Roadside AAA is a Roadside Vehicle Assistance and Mechanic Booking Platform built with React, Vite, Tailwind CSS, Express, MongoDB, JWT authentication, and Socket.io-ready request tracking.
+Roadside Assistance is a Roadside Vehicle Assistance and Mechanic Booking Platform built with React, Vite, Tailwind CSS, Express, MongoDB, JWT authentication, and Socket.io-ready request tracking.
 
 ## Project Structure
 
