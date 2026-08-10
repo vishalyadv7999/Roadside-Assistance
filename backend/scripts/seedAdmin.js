@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import User from '../models/User.js';
@@ -17,28 +18,38 @@ if (missingVars.length > 0) {
 await connectDB();
 
 const adminEmail = process.env.ADMIN_EMAIL.toLowerCase().trim();
-const existingAdmin = await User.findOne({ email: adminEmail }).select('+password');
+const adminPassword = process.env.ADMIN_PASSWORD.trim();
+const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
-if (existingAdmin) {
-  existingAdmin.name = process.env.ADMIN_NAME;
-  existingAdmin.phone = process.env.ADMIN_PHONE;
-  existingAdmin.password = process.env.ADMIN_PASSWORD;
-  existingAdmin.role = 'admin';
-  existingAdmin.isActive = true;
-  await existingAdmin.save();
+const syncResult = await User.updateOne(
+  { email: adminEmail },
+  {
+    $set: {
+      name: process.env.ADMIN_NAME.trim(),
+      phone: process.env.ADMIN_PHONE.trim(),
+      password: hashedPassword,
+      role: 'admin',
+      isActive: true,
+    },
+    $setOnInsert: {
+      email: adminEmail,
+      createdAt: new Date(),
+    },
+  },
+  { upsert: true },
+);
 
-  console.log(`Admin synced from .env: ${existingAdmin.email}`);
+const action = syncResult.upsertedCount > 0 ? 'created' : 'synced';
+console.log(`Admin ${action} from .env: ${adminEmail}`);
+
+const admin = await User.findOne({ email: adminEmail }).select('+password');
+const passwordMatches = admin ? await admin.matchPassword(adminPassword) : false;
+
+if (!admin || admin.role !== 'admin' || !admin.isActive || !passwordMatches) {
+  console.error('Admin seed verification failed');
   await mongoose.disconnect();
-  process.exit(0);
+  process.exit(1);
 }
 
-const admin = await User.create({
-  name: process.env.ADMIN_NAME,
-  email: adminEmail,
-  phone: process.env.ADMIN_PHONE,
-  password: process.env.ADMIN_PASSWORD,
-  role: 'admin',
-});
-
-console.log(`Admin created: ${admin.email}`);
+console.log(`Admin verified: ${admin.email}`);
 await mongoose.disconnect();
